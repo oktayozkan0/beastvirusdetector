@@ -6,7 +6,7 @@
             -> yanindaki SAHTE borlndmm.dll (DLL sideloading)
 
     Kontroller:
-      1. Diskte borlndmm.dll: bilinen hash, imzasiz, >10 MB, MSVC Rich header
+      1. Diskte borlndmm.dll: bilinen hash, imzasiz, >10 MB, 64-bit + sahte C++Builder 6 surum bilgisi
       2. borlndmm.dll ile ayni klasorde ACCA software imzali exe
       3. Bilinen dagitim/kalicilik dosya isimleri
       4. Run anahtarlari ve zamanlanmis gorevler
@@ -55,8 +55,17 @@ function Get-FakeDllReasons([IO.FileInfo]$f) {
             $buf = New-Object byte[] 1024
             [void]$fs.Read($buf, 0, 1024)
         } finally { $fs.Close() }
-        # Borland linker Rich header uretmez; varsa dosya MSVC ile derlenmis demektir
-        if ([Text.Encoding]::ASCII.GetString($buf).Contains('Rich')) { $reasons += 'MSVC Rich header' }
+        # PE makine tipi: e_lfanew (0x3C) + 4
+        $peOff = [BitConverter]::ToInt32($buf, 0x3C)
+        $is64 = $false
+        if ($peOff -gt 0 -and $peOff + 6 -le $buf.Length) {
+            $is64 = ([BitConverter]::ToUInt16($buf, $peOff + 4) -eq 0x8664)
+        }
+        # C++Builder 6 (2002) sadece 32-bit uretir; 64-bit + C++Builder 6 surum bilgisi = sahte
+        $vi = [Diagnostics.FileVersionInfo]::GetVersionInfo($f.FullName)
+        if ($is64 -and ($vi.ProductName -match 'C\+\+Builder 6' -or $vi.OriginalFilename -ieq 'BORLNMM.DLL')) {
+            $reasons += '64-bit ama C++Builder 6 surum bilgisi (sahte)'
+        }
     } catch { }
     return ,$reasons
 }

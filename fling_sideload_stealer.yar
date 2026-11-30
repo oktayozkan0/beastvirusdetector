@@ -50,21 +50,22 @@ rule FlingStealer_FakeBorlndmm_Bloated
 rule FlingStealer_FakeBorlndmm_EncryptedRdata
 {
     meta:
-        description = "Borland sürüm bilgisi taşıyan ama .rdata'sında şifreli payload (entropy ~8) olan DLL"
+        description = "C++Builder 6 sürüm bilgisi taşıyan 64-bit DLL (C++Builder 6 x64 derleyemezdi) + .rdata'da şifreli payload (entropy ~8)"
         sha256      = "2420f89b6c802928ffadd4b5b462f3bc4dda4b779794787d3493b3fa1f9c7a42"
         date        = "2026-11-30"
+        note        = "Örnekte Rich header silinmiş; bu yüzden Rich kontrolü kullanılmıyor. Ölçülen .rdata entropy: 7.996"
 
     strings:
         $ver1 = "Borland Memory Manager" wide
-        $ver2 = "BORLNMM.DLL" wide
+        $ver2 = "BORLNMM.DLL" wide nocase
+        $ver3 = "Borland C++Builder 6" wide
 
     condition:
         uint16(0) == 0x5A4D
         and pe.is_dll()
+        // Borland C++Builder 6 (2002) yalnızca 32-bit üretir; 64-bit "BORLNMM.DLL" sahte demektir
         and pe.is_64bit()
-        and all of ($ver*)
-        // Borland linker Rich header üretmez; MSVC üretir -> sahte sürüm bilgisi
-        and pe.rich_signature.length > 0
+        and 2 of ($ver*)
         and for any s in pe.sections : (
             s.name == ".rdata"
             and s.raw_data_size > 1000000
